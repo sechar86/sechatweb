@@ -3,8 +3,15 @@ from fastapi.responses import HTMLResponse
 import sqlite3
 from pwdlib import PasswordHash
 from html import escape
+import secrets
+from fastapi import Response
+from fastapi import Cookie
+from fastapi.responses import RedirectResponse
+
+
 app = FastAPI()
 password_hash = PasswordHash.recommended()
+sessions = {}
 @app.get("/", response_class=HTMLResponse)
 def home():
     return """
@@ -48,7 +55,9 @@ def register(nickname: str = Form(...), password: str = Form(...)):
 
 
 @app.post("/login")
-def login(nickname: str = Form(...), password: str = Form(...)):
+def login(nickname: str = Form(...),
+          password: str = Form(...)
+          ):
     connection = sqlite3.connect("sechat.db")
     try:
         row = connection.execute("SELECT password_hash FROM users WHERE nickname = ?", (nickname,)).fetchone()
@@ -59,7 +68,22 @@ def login(nickname: str = Form(...), password: str = Form(...)):
             )
         verify = password_hash.verify(password, row[0])
         if verify:
-            return 	{"authenticated": True}
+            session_id = secrets.token_urlsafe(32)
+            sessions[session_id] = nickname
+
+            response = RedirectResponse(
+                url="/chat",
+                status_code=303
+            )
+
+            response.set_cookie(
+                key="session_id",
+                value=session_id,
+                httponly=True,
+                samesite="lax"
+            )
+
+            return 	response
         else:
             raise HTTPException(
                 status_code=401,
@@ -67,6 +91,19 @@ def login(nickname: str = Form(...), password: str = Form(...)):
             )
     finally:
         connection.close()
+
+
+@app.get("/chat")
+def chat(session_id: str | None = Cookie(None)):
+    nickname = sessions.get(session_id)
+    if nickname is None:
+        raise HTTPException(
+            status_code= 401,
+            detail="Доступ заборонено"
+        )
+    else:
+        return {"nickname": nickname}
+
 
 def register_user(nickname):
     return f"""
