@@ -4,7 +4,6 @@ import sqlite3
 from pwdlib import PasswordHash
 from html import escape
 import secrets
-from fastapi import Response
 from fastapi import Cookie
 from fastapi.responses import RedirectResponse
 
@@ -51,7 +50,7 @@ def register(nickname: str = Form(...), password: str = Form(...)):
         )
     finally:
         connection.close()
-    return {"nickname": nickname, "registered": True}
+    return create_session(nickname)
 
 
 @app.post("/login")
@@ -68,22 +67,7 @@ def login(nickname: str = Form(...),
             )
         verify = password_hash.verify(password, row[0])
         if verify:
-            session_id = secrets.token_urlsafe(32)
-            sessions[session_id] = nickname
-
-            response = RedirectResponse(
-                url="/chat",
-                status_code=303
-            )
-
-            response.set_cookie(
-                key="session_id",
-                value=session_id,
-                httponly=True,
-                samesite="lax"
-            )
-
-            return 	response
+            return create_session(nickname)
         else:
             raise HTTPException(
                 status_code=401,
@@ -93,7 +77,7 @@ def login(nickname: str = Form(...),
         connection.close()
 
 
-@app.get("/chat")
+@app.get("/chat", response_class=HTMLResponse)
 def chat(session_id: str | None = Cookie(None)):
     nickname = sessions.get(session_id)
     if nickname is None:
@@ -102,7 +86,25 @@ def chat(session_id: str | None = Cookie(None)):
             detail="Доступ заборонено"
         )
     else:
-        return {"nickname": nickname}
+        return f"""
+            <h1>SeChat</h1>
+            <h2>Вітаємо, {escape(nickname)}!</h2>
+
+            <form action="/logout" method="post">
+                <button type="submit">Вийти</button>
+            </form>
+        """
+
+
+@app.post("/logout")
+def logout(session_id: str | None = Cookie(None)):
+    sessions.pop(session_id, None)
+    response = RedirectResponse(
+        url="/",
+        status_code= 303
+    )
+    response.delete_cookie(key="session_id")
+    return response
 
 
 def register_user(nickname):
@@ -127,6 +129,24 @@ def login_user(nickname):
     <button type="submit">Увійти</button>
     </form>
 """
+
+
+def create_session(nickname):
+    session_id = secrets.token_urlsafe(32)
+    sessions[session_id] = nickname
+
+    response = RedirectResponse(
+        url="/chat",
+        status_code=303
+    )
+
+    response.set_cookie(
+        key="session_id",
+        value=session_id,
+        httponly=True,
+        samesite="lax"
+    )
+    return response
 
 
 
