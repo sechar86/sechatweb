@@ -6,11 +6,15 @@ from html import escape
 import secrets
 from fastapi import Cookie
 from fastapi.responses import RedirectResponse
+import time
 
+
+SESSION_LIFETIME = 24 * 60 * 60
 
 app = FastAPI()
 password_hash = PasswordHash.recommended()
 sessions = {}
+
 @app.get("/", response_class=HTMLResponse)
 def home():
     return """
@@ -79,16 +83,22 @@ def login(nickname: str = Form(...),
 
 @app.get("/chat", response_class=HTMLResponse)
 def chat(session_id: str | None = Cookie(None)):
-    nickname = sessions.get(session_id)
-    if nickname is None:
+    session = sessions.get(session_id)
+    if session is None:
         raise HTTPException(
             status_code= 401,
             detail="Доступ заборонено"
         )
+    elif time.time() >= session["expires_at"]:
+        sessions.pop(session_id, None)
+        raise HTTPException(
+            status_code= 401,
+            detail="Термін дії сесії закінчився"
+        )
     else:
         return f"""
             <h1>SeChat</h1>
-            <h2>Вітаємо, {escape(nickname)}!</h2>
+            <h2>Вітаємо, {escape(session["nickname"])}!</h2>
 
             <form action="/logout" method="post">
                 <button type="submit">Вийти</button>
@@ -133,7 +143,10 @@ def login_user(nickname):
 
 def create_session(nickname):
     session_id = secrets.token_urlsafe(32)
-    sessions[session_id] = nickname
+    sessions[session_id] = {
+        "nickname": nickname,
+        "expires_at": time.time() + SESSION_LIFETIME
+    }
 
     response = RedirectResponse(
         url="/chat",
@@ -144,7 +157,8 @@ def create_session(nickname):
         key="session_id",
         value=session_id,
         httponly=True,
-        samesite="lax"
+        samesite="lax",
+        max_age=SESSION_LIFETIME
     )
     return response
 
