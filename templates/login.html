@@ -6,6 +6,9 @@
 </head>
 <body>
 <h2>Введіть пароль</h2>
+{% if error %}
+    <p style="color: red;">{{ error }}</p>
+{% endif %}
 <form action="/login" method="post">
     <label for="password">Пароль</label>
     <input type="hidden" name="nickname" value="{{nickname}}">
