@@ -2,20 +2,16 @@ from fastapi import FastAPI, Form, HTTPException
 from fastapi.responses import HTMLResponse
 import sqlite3
 from pwdlib import PasswordHash
-import secrets
 from fastapi import Cookie
 from fastapi.responses import RedirectResponse
-import time
 from fastapi import WebSocket
 from fastapi.templating import Jinja2Templates
 from fastapi import Request
-
-SESSION_LIFETIME = 24 * 60 * 60
+from sessions import create_session, get_valid_session, delete_session
 
 app = FastAPI()
 templates = Jinja2Templates(directory="templates")
 password_hash = PasswordHash.recommended()
-sessions = {}
 
 
 @app.get("/", response_class=HTMLResponse)
@@ -91,17 +87,11 @@ def login(nickname: str = Form(...),
 
 @app.get("/chat", response_class=HTMLResponse)
 def chat(request: Request, session_id: str | None = Cookie(None)):
-    session = sessions.get(session_id)
+    session = get_valid_session(session_id)
     if session is None:
         raise HTTPException(
             status_code=401,
             detail="Доступ заборонено"
-        )
-    elif time.time() >= session["expires_at"]:
-        sessions.pop(session_id, None)
-        raise HTTPException(
-            status_code=401,
-            detail="Термін дії сесії закінчився"
         )
     else:
         return templates.TemplateResponse(
@@ -122,32 +112,10 @@ async def websocket_endpoint(websocket: WebSocket):
 
 @app.post("/logout")
 def logout(session_id: str | None = Cookie(None)):
-    sessions.pop(session_id, None)
+    delete_session(session_id)
     response = RedirectResponse(
         url="/",
         status_code=303
     )
     response.delete_cookie(key="session_id")
-    return response
-
-
-def create_session(nickname):
-    session_id = secrets.token_urlsafe(32)
-    sessions[session_id] = {
-        "nickname": nickname,
-        "expires_at": time.time() + SESSION_LIFETIME
-    }
-
-    response = RedirectResponse(
-        url="/chat",
-        status_code=303
-    )
-
-    response.set_cookie(
-        key="session_id",
-        value=session_id,
-        httponly=True,
-        samesite="lax",
-        max_age=SESSION_LIFETIME
-    )
     return response

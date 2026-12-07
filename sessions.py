@@ -1,0 +1,44 @@
+import secrets
+import time
+from fastapi.responses import RedirectResponse
+
+SESSION_LIFETIME = 24 * 60 * 60
+
+sessions = {}
+
+
+def create_session(nickname):
+    session_id = secrets.token_urlsafe(32)
+    sessions[session_id] = {
+        "nickname": nickname,
+        "expires_at": time.time() + SESSION_LIFETIME
+    }
+
+    response = RedirectResponse(
+        url="/chat",
+        status_code=303
+    )
+
+    response.set_cookie(
+        key="session_id",
+        value=session_id,
+        httponly=True,
+        samesite="lax",
+        max_age=SESSION_LIFETIME
+    )
+    return response
+
+
+def get_valid_session(session_id):
+    session = sessions.get(session_id)
+    if session is None:
+        return None
+    elif time.time() >= session["expires_at"]:
+        sessions.pop(session_id, None)
+        return None
+    else:
+        return session
+
+
+def delete_session(session_id):
+    sessions.pop(session_id, None)
