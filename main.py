@@ -2,41 +2,49 @@ from fastapi import FastAPI, Form, HTTPException
 from fastapi.responses import HTMLResponse
 import sqlite3
 from pwdlib import PasswordHash
-from html import escape
 import secrets
 from fastapi import Cookie
 from fastapi.responses import RedirectResponse
 import time
-
+from fastapi import WebSocket
+from fastapi.templating import Jinja2Templates
+from fastapi import Request
 
 SESSION_LIFETIME = 24 * 60 * 60
 
 app = FastAPI()
+templates = Jinja2Templates(directory="templates")
 password_hash = PasswordHash.recommended()
 sessions = {}
 
+
 @app.get("/", response_class=HTMLResponse)
-def home():
-    return """
-        <h1>SeChat</h1>
-        <form action="/nickname" method="post">
-            <label for="nickname">Нікнейм</label>
-            <input id="nickname" name="nickname" type="text" required>
-            <button type="submit">Продовжити</button>
-        </form>
-    """
+def home(request: Request):
+    return templates.TemplateResponse(
+        request=request,
+        name="index.html"
+    )
 
 
 @app.post("/nickname")
-def receive_nickname(nickname: str = Form(...)):
+def receive_nickname(request: Request,
+                     nickname: str = Form(...)):
     connection = sqlite3.connect("sechat.db")
-    row = connection.execute("SELECT nickname FROM users WHERE nickname = ?", (nickname,),).fetchone()
+    row = connection.execute("SELECT nickname FROM users WHERE nickname = ?", (nickname,), ).fetchone()
     connection.close()
     users_exists = row is not None
     if not users_exists:
-        return HTMLResponse(register_user(nickname))
+        return templates.TemplateResponse(
+            request=request,
+            name="register.html",
+            context={"nickname": nickname}
+        )
     else:
-        return  HTMLResponse(login_user(nickname))
+        return templates.TemplateResponse(
+            request=request,
+            name="login.html",
+            context={"nickname": nickname}
+        )
 
 
 @app.post("/register")
@@ -45,7 +53,7 @@ def register(nickname: str = Form(...), password: str = Form(...)):
     connection = sqlite3.connect("sechat.db")
     try:
         connection.execute("INSERT INTO users (nickname, password_hash) VALUES (?, ?)",
-    (nickname,hashed_password),)
+                           (nickname, hashed_password), )
         connection.commit()
     except sqlite3.IntegrityError:
         raise HTTPException(
@@ -82,28 +90,34 @@ def login(nickname: str = Form(...),
 
 
 @app.get("/chat", response_class=HTMLResponse)
-def chat(session_id: str | None = Cookie(None)):
+def chat(request: Request, session_id: str | None = Cookie(None)):
     session = sessions.get(session_id)
     if session is None:
         raise HTTPException(
-            status_code= 401,
+            status_code=401,
             detail="Доступ заборонено"
         )
     elif time.time() >= session["expires_at"]:
         sessions.pop(session_id, None)
         raise HTTPException(
-            status_code= 401,
+            status_code=401,
             detail="Термін дії сесії закінчився"
         )
     else:
-        return f"""
-            <h1>SeChat</h1>
-            <h2>Вітаємо, {escape(session["nickname"])}!</h2>
+        return templates.TemplateResponse(
+            request=request,
+            name="chat.html",
+            context={
+                "nickname": session["nickname"]
+            }
+        )
 
-            <form action="/logout" method="post">
-                <button type="submit">Вийти</button>
-            </form>
-        """
+
+@app.websocket("/ws")
+async def websocket_endpoint(websocket: WebSocket):
+    await websocket.accept()
+    await websocket.send_text("Вітаємо у WebSocket SeChat!")
+    await websocket.close()
 
 
 @app.post("/logout")
@@ -111,34 +125,10 @@ def logout(session_id: str | None = Cookie(None)):
     sessions.pop(session_id, None)
     response = RedirectResponse(
         url="/",
-        status_code= 303
+        status_code=303
     )
     response.delete_cookie(key="session_id")
     return response
-
-
-def register_user(nickname):
-    return f"""
-    <h2>Створіть пароль</h2>
-    <form action="/register" method="post">
-     <label for="password">Пароль</label>
-     <input type="hidden" name="nickname" value="{escape(nickname)}">
-     <input id="password" name="password" type="password" required>
-    <button type="submit">Зареєструватися</button>
-    </form>
-"""
-
-
-def login_user(nickname):
-    return f"""
-    <h2>Введіть пароль</h2>
-    <form action="/login" method="post">
-     <label for="password">Пароль</label>
-     <input type="hidden" name="nickname" value="{escape(nickname)}">
-     <input id="password" name="password" type="password" required>
-    <button type="submit">Увійти</button>
-    </form>
-"""
 
 
 def create_session(nickname):
@@ -161,6 +151,3 @@ def create_session(nickname):
         max_age=SESSION_LIFETIME
     )
     return response
-
-
-

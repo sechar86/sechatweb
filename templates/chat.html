@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <title>SeChat</title>
+</head>
+<body>
+<h1>SeChat</h1>
+<h2>Вітаємо, {{nickname}}!</h2>
+
+<form action="/logout" method="post">
+    <button type="submit">Вийти</button>
+</form>
+<h2>Повідомлення</h2>
+<div id="messages">
+
+</div>
+<script>
+    const ws = new WebSocket("ws://127.0.0.1:8001/ws");
+</script>
+</body>
+</html>

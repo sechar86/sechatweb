@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <title>SeChat</title>
+</head>
+<body>
+<h2>Введіть пароль</h2>
+<form action="/login" method="post">
+    <label for="password">Пароль</label>
+    <input type="hidden" name="nickname" value="{{nickname}}">
+    <input id="password" name="password" type="password" required>
+    <button type="submit">Увійти</button>
+</form>
+</body>
+</html>
