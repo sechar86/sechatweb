@@ -6,6 +6,9 @@
 </head>
 <body>
 <h1>SeChat</h1>
+{% if error %}
+<p style="color: red;">{{ error }}</p>
+{% endif %}
 <form action="/nickname" method="post">
     <label for="nickname">Нікнейм</label>
     <input id="nickname" name="nickname" type="text" required>

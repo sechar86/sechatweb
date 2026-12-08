@@ -8,6 +8,9 @@ sessions = {}
 
 
 def create_session(nickname):
+    """Створює сесію користувача на 24 години.
+    Повертає перенаправлення до чату з cookie session_id.
+    """
     session_id = secrets.token_urlsafe(32)
     sessions[session_id] = {
         "nickname": nickname,
@@ -30,6 +33,9 @@ def create_session(nickname):
 
 
 def get_valid_session(session_id):
+    """Перевіряє існування та термін дії сесії.
+    Повертає словник даних дійсної сесії або None.
+    """
     session = sessions.get(session_id)
     if session is None:
         return None
@@ -41,4 +47,5 @@ def get_valid_session(session_id):
 
 
 def delete_session(session_id):
+    """Видаляє сесію користувача за її ідентифікатором."""
     sessions.pop(session_id, None)
