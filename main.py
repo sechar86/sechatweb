@@ -8,10 +8,10 @@ from fastapi import Request
 from database import user_exists
 from auth import authenticate_user, register_user
 from sessions import create_session, get_valid_session, delete_session
+from websocket_handler import handle_websocket
 
 app = FastAPI()
 templates = Jinja2Templates(directory="templates")
-
 
 
 @app.get("/", response_class=HTMLResponse)
@@ -59,8 +59,8 @@ def register(request: Request,
             request=request,
             name="index.html",
             status_code=409,
-            context={"nickname": nickname,
-                     "error": "Нікнейм став кимось зайнятий, створіть новий"}
+            context={
+                "error": "Нікнейм став кимось зайнятий, створіть новий"}
         )
 
 
@@ -107,12 +107,7 @@ def chat(request: Request, session_id: str | None = Cookie(None)):
 
 @app.websocket("/ws")
 async def websocket_endpoint(websocket: WebSocket):
-    """Приймає тестове WebSocket-з'єднання,
-    надсилає привітання та закриває з'єднання.
-    """
-    await websocket.accept()
-    await websocket.send_text("Вітаємо у WebSocket SeChat!")
-    await websocket.close()
+    await handle_websocket(websocket)
 
 
 @app.post("/logout")
