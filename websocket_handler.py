@@ -12,5 +12,7 @@ async def handle_websocket(websocket: WebSocket):
         return
     else:
         await websocket.accept()
-        await websocket.send_text("Вітаємо у WebSocket SeChat!")
-        await websocket.close()
+        while True:
+            message = await websocket.receive_text()
+            await websocket.send_text(message)
+

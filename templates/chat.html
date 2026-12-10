@@ -15,8 +15,24 @@
 <div id="messages">
 
 </div>
+<input id="message" type="text" placeholder="Введіть повідомлення">
+<button id="send">Надіслати</button>
 <script>
     const ws = new WebSocket("ws://127.0.0.1:8001/ws");
+    const messageInput = document.getElementById("message");
+const sendButton = document.getElementById("send");
+const messages = document.getElementById("messages");
+sendButton.onclick = function() {
+    if (ws.readyState === WebSocket.OPEN) {
+        ws.send(messageInput.value);
+        messageInput.value = "";
+    }
+};
+ws.onmessage = function(event) {
+    const message = document.createElement("p");
+    message.textContent = event.data;
+    messages.appendChild(message);
+};
 </script>
 </body>
 </html>
