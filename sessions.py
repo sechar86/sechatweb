@@ -7,6 +7,16 @@ SESSION_LIFETIME = 24 * 60 * 60
 sessions = {}
 
 
+def generate_unique_color() -> str:
+    used_color = []
+    for session in sessions.copy().values():
+        used_color.append(session["color"])
+    color = "#" + secrets.token_hex(3)
+    while color in used_color:
+        color = "#" + secrets.token_hex(3)
+    return color
+
+
 def create_session(nickname):
     """Створює сесію користувача на 24 години.
     Повертає перенаправлення до чату з cookie session_id.
@@ -14,7 +24,8 @@ def create_session(nickname):
     session_id = secrets.token_urlsafe(32)
     sessions[session_id] = {
         "nickname": nickname,
-        "expires_at": time.time() + SESSION_LIFETIME
+        "expires_at": time.time() + SESSION_LIFETIME,
+        "color": generate_unique_color()
     }
 
     response = RedirectResponse(

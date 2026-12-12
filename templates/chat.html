@@ -28,9 +28,27 @@ sendButton.onclick = function() {
         messageInput.value = "";
     }
 };
+messageInput.onkeydown = function(event) {
+    if (event.key === "Enter") {
+        sendButton.click();
+    }
+};
 ws.onmessage = function(event) {
+    const data = JSON.parse(event.data);
     const message = document.createElement("p");
-    message.textContent = event.data;
+
+    if (data.type === "system") {
+        message.textContent = `System: ${data.nickname} ${data.message}`;
+        message.style.color = "gray";
+    } else if (data.type === "message") {
+    const nickname = document.createElement("span");
+    nickname.textContent = `${data.nickname}: `;
+    nickname.style.color = data.color;
+
+    message.appendChild(nickname);
+    message.appendChild(document.createTextNode(data.message));
+}
+
     messages.appendChild(message);
 };
 </script>
