@@ -43,3 +43,43 @@ def create_user(nickname, hashed_password):
         return False
     finally:
         connection.close()
+
+
+def create_room(name: str, owner: str):
+    connection = sqlite3.connect("sechat.db")
+    connection.execute("PRAGMA foreign_keys = ON")
+    try:
+        cursor = connection.execute("INSERT INTO rooms (name, owner) VALUES (?, ?)", (name, owner))
+        room_id = cursor.lastrowid
+        connection.execute("INSERT INTO room_members (room_id, nickname) VALUES (?, ?)", (room_id, owner))
+        connection.commit()
+        return room_id
+    finally:
+        connection.close()
+
+
+def get_user_rooms(nickname: str):
+    connection = sqlite3.connect("sechat.db")
+    try:
+        rows = connection.execute("""
+            SELECT rooms.id, rooms.name
+            FROM rooms
+            JOIN room_members ON rooms.id = room_members.room_id
+            WHERE room_members.nickname = ?
+        """, (nickname,)).fetchall()
+        return rows
+    finally:
+        connection.close()
+
+def get_room_for_user(room_id: int, nickname: str):
+    connection = sqlite3.connect("sechat.db")
+    try:
+        row = connection.execute("""
+            SELECT rooms.id, rooms.name
+            FROM rooms
+            JOIN room_members ON rooms.id = room_members.room_id
+            WHERE rooms.id = ? AND room_members.nickname = ?
+        """, (room_id, nickname)).fetchone()
+        return row
+    finally:
+        connection.close()

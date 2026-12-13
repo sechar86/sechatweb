@@ -11,6 +11,20 @@
 <form action="/logout" method="post">
     <button type="submit">Вийти</button>
 </form>
+<h2>Створення кімнати</h2>
+
+<form action="/rooms/create" method="post">
+    <input name="name" type="text"
+           placeholder="Назва кімнати" required>
+    <button type="submit">Створити кімнату</button>
+</form>
+<h2>Мої кімнати</h2>
+
+<ul>
+    {% for room_id, room_name in rooms %}
+        <li>{{ room_name }}</li>
+    {% endfor %}
+</ul>
 <h2>Повідомлення</h2>
 <div id="messages">
 
@@ -20,37 +34,37 @@
 <script>
     const ws = new WebSocket("ws://127.0.0.1:8001/ws");
     const messageInput = document.getElementById("message");
-const sendButton = document.getElementById("send");
-const messages = document.getElementById("messages");
-sendButton.onclick = function() {
-    if (ws.readyState === WebSocket.OPEN) {
-        ws.send(messageInput.value);
-        messageInput.value = "";
-    }
-};
-messageInput.onkeydown = function(event) {
-    if (event.key === "Enter") {
-        sendButton.click();
-    }
-};
-ws.onmessage = function(event) {
-    const data = JSON.parse(event.data);
-    const message = document.createElement("p");
+    const sendButton = document.getElementById("send");
+    const messages = document.getElementById("messages");
+    sendButton.onclick = function () {
+        if (ws.readyState === WebSocket.OPEN) {
+            ws.send(messageInput.value);
+            messageInput.value = "";
+        }
+    };
+    messageInput.onkeydown = function (event) {
+        if (event.key === "Enter") {
+            sendButton.click();
+        }
+    };
+    ws.onmessage = function (event) {
+        const data = JSON.parse(event.data);
+        const message = document.createElement("p");
 
-    if (data.type === "system") {
-        message.textContent = `System: ${data.nickname} ${data.message}`;
-        message.style.color = "gray";
-    } else if (data.type === "message") {
-    const nickname = document.createElement("span");
-    nickname.textContent = `${data.nickname}: `;
-    nickname.style.color = data.color;
+        if (data.type === "system") {
+            message.textContent = `System: ${data.nickname} ${data.message}`;
+            message.style.color = "gray";
+        } else if (data.type === "message") {
+            const nickname = document.createElement("span");
+            nickname.textContent = `${data.nickname}: `;
+            nickname.style.color = data.color;
 
-    message.appendChild(nickname);
-    message.appendChild(document.createTextNode(data.message));
-}
+            message.appendChild(nickname);
+            message.appendChild(document.createTextNode(data.message));
+        }
 
-    messages.appendChild(message);
-};
+        messages.appendChild(message);
+    };
 </script>
 </body>
 </html>

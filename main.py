@@ -5,7 +5,7 @@ from fastapi.responses import RedirectResponse
 from fastapi import WebSocket
 from fastapi.templating import Jinja2Templates
 from fastapi import Request
-from database import user_exists
+from database import user_exists, create_room, get_user_rooms
 from auth import authenticate_user, register_user
 from sessions import create_session, get_valid_session, delete_session
 from websocket_handler import handle_websocket
@@ -96,14 +96,42 @@ def chat(request: Request, session_id: str | None = Cookie(None)):
             detail="Доступ заборонено"
         )
     else:
+        rooms = get_user_rooms(session["nickname"])
         return templates.TemplateResponse(
             request=request,
             name="chat.html",
             context={
-                "nickname": session["nickname"]
+                "nickname": session["nickname"],
+                "rooms": rooms
             }
         )
 
+
+@app.post("/rooms/create")
+def create_room_endpoint(
+        name: str = Form(...),
+        session_id: str | None = Cookie(None)
+):
+    session = get_valid_session(session_id)
+
+    if session is None:
+        raise HTTPException(
+            status_code=401,
+            detail="Доступ заборонено"
+        )
+    name = name.strip()
+
+    if not name:
+        raise HTTPException(
+            status_code=400,
+            detail="Назва кімнати не може бути порожньою"
+        )
+    owner = session["nickname"]
+    room_id = create_room(name, owner)
+    return RedirectResponse(
+        url="/chat",
+        status_code=303
+    )
 
 @app.websocket("/ws")
 async def websocket_endpoint(websocket: WebSocket):
