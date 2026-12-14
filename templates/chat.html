@@ -22,7 +22,7 @@
 
 <ul>
     {% for room_id, room_name in rooms %}
-        <li>{{ room_name }}</li>
+    <li><a href="/rooms/{{ room_id }}">{{ room_name }}</a></li>
     {% endfor %}
 </ul>
 <h2>Повідомлення</h2>

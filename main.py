@@ -5,7 +5,7 @@ from fastapi.responses import RedirectResponse
 from fastapi import WebSocket
 from fastapi.templating import Jinja2Templates
 from fastapi import Request
-from database import user_exists, create_room, get_user_rooms
+from database import user_exists, create_room, get_user_rooms, get_room_for_user
 from auth import authenticate_user, register_user
 from sessions import create_session, get_valid_session, delete_session
 from websocket_handler import handle_websocket
@@ -133,10 +133,36 @@ def create_room_endpoint(
         status_code=303
     )
 
+@app.get("/rooms/{room_id}")
+def room_page(
+        request: Request,
+        room_id: int,
+session_id:str | None = Cookie(None)):
+    session = get_valid_session(session_id)
+
+    if session is None:
+        raise HTTPException(
+            status_code=401,
+            detail="Доступ заборонено"
+        )
+
+    nickname = session["nickname"]
+    room = get_room_for_user(room_id, nickname)
+    if room is None:
+        raise HTTPException(
+            status_code=403,
+            detail="Ви не маєте доступу до цієї кімнати"
+        )
+    else:
+        return room
 @app.websocket("/ws")
 async def websocket_endpoint(websocket: WebSocket):
     await handle_websocket(websocket)
 
+
+@app.websocket("/ws/rooms/{room_id}")
+async def room_websocket_endpoint(websocket: WebSocket, room_id: int):
+    await handle_websocket(websocket, room_id)
 
 @app.post("/logout")
 def logout(session_id: str | None = Cookie(None)):

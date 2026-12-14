@@ -1,19 +1,21 @@
 from fastapi import WebSocket, WebSocketDisconnect
 from sessions import get_valid_session
+from database import get_room_for_user
+active_connections = {}
 
-active_connections = []
 
+async def broadcast(room_id: int, message: dict):
+    connections = active_connections.get(room_id, [])
 
-async def broadcast(message: dict):
-    for user in active_connections.copy():
+    for user in connections.copy():
         try:
             await user.send_json(message)
         except (WebSocketDisconnect, OSError, RuntimeError):
-            if user in active_connections:
-                active_connections.remove(user)
+            if user in connections:
+                connections.remove(user)
 
 
-async def handle_websocket(websocket: WebSocket):
+async def handle_websocket(websocket: WebSocket, room_id: int = 0):
     """Перевіряє чи дійсна сесія.
         """
     session_id = websocket.cookies.get("session_id")
@@ -22,12 +24,19 @@ async def handle_websocket(websocket: WebSocket):
         await websocket.close(code=1008)
         return
     else:
+        if room_id != 0:
+            room = get_room_for_user(room_id, session["nickname"])
+
+            if room is None:
+                await websocket.close(code=1008)
+                return
         await websocket.accept()
-        active_connections.append(websocket)
+        connections = active_connections.setdefault(room_id, [])
+        connections.append(websocket)
         nickname = session["nickname"]
         color = session["color"]
         try:
-            await broadcast({
+            await broadcast(room_id, {
                 "type": "system",
                 "nickname": nickname,
                 "message": "приєднався до чату"
@@ -35,7 +44,7 @@ async def handle_websocket(websocket: WebSocket):
             while True:
                 message = await websocket.receive_text()
 
-                await broadcast({
+                await broadcast(room_id, {
                     "type": "message",
                     "nickname": nickname,
                     "message": message,
@@ -45,9 +54,9 @@ async def handle_websocket(websocket: WebSocket):
         except WebSocketDisconnect:
             print(f"{nickname} відключився")
         finally:
-            if websocket in active_connections:
-                active_connections.remove(websocket)
-            await broadcast({
+            if websocket in connections:
+                connections.remove(websocket)
+            await broadcast(room_id, {
                 "type": "system",
                 "nickname": nickname,
                 "message": "покинув чат"})
