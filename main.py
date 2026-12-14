@@ -5,7 +5,7 @@ from fastapi.responses import RedirectResponse
 from fastapi import WebSocket
 from fastapi.templating import Jinja2Templates
 from fastapi import Request
-from database import user_exists, create_room, get_user_rooms, get_room_for_user
+from database import user_exists, create_room, get_user_rooms, get_room_for_user, add_room_member
 from auth import authenticate_user, register_user
 from sessions import create_session, get_valid_session, delete_session
 from websocket_handler import handle_websocket
@@ -102,7 +102,10 @@ def chat(request: Request, session_id: str | None = Cookie(None)):
             name="chat.html",
             context={
                 "nickname": session["nickname"],
-                "rooms": rooms
+                "rooms": rooms,
+                "room_name": "Загальний чат",
+                "ws_path": "/ws",
+                "is_owner": False
             }
         )
 
@@ -133,11 +136,12 @@ def create_room_endpoint(
         status_code=303
     )
 
+
 @app.get("/rooms/{room_id}")
 def room_page(
         request: Request,
         room_id: int,
-session_id:str | None = Cookie(None)):
+        session_id: str | None = Cookie(None)):
     session = get_valid_session(session_id)
 
     if session is None:
@@ -154,7 +158,59 @@ session_id:str | None = Cookie(None)):
             detail="Ви не маєте доступу до цієї кімнати"
         )
     else:
-        return room
+        rooms = get_user_rooms(nickname)
+
+        return templates.TemplateResponse(
+            request=request,
+            name="chat.html",
+            context={
+                "nickname": nickname,
+                "rooms": rooms,
+                "room_name": room[1],
+                "ws_path": f"/ws/rooms/{room_id}",
+                "current_room_id": room_id,
+                "is_owner": room[2] == nickname
+            }
+        )
+
+
+@app.post("/rooms/{room_id}/invite")
+def invite_user(
+        room_id: int,
+        invited_nickname: str = Form(...),
+        session_id: str | None = Cookie(None)
+):
+    session = get_valid_session(session_id)
+    if session is None:
+        raise HTTPException(
+            status_code=401,
+            detail="Доступ заборонено"
+        )
+
+    nickname = session["nickname"]
+    room = get_room_for_user(room_id, nickname)
+    if room is None or room[2] != nickname:
+        raise HTTPException(
+            status_code=403,
+            detail="Тільки власник кімнати може запрошувати користувачів"
+        )
+    invited_nickname = invited_nickname.strip()
+    if not user_exists(invited_nickname):
+        raise HTTPException(
+            status_code=404,
+            detail="Користувача не знайдено"
+        )
+    if not add_room_member(room_id, invited_nickname):
+        raise HTTPException(
+            status_code=409,
+            detail="Не вдалося додати користувача до кімнати"
+        )
+    else:
+        return RedirectResponse(
+            url=f"/rooms/{room_id}",
+            status_code=303
+        )
+
 @app.websocket("/ws")
 async def websocket_endpoint(websocket: WebSocket):
     await handle_websocket(websocket)
@@ -163,6 +219,7 @@ async def websocket_endpoint(websocket: WebSocket):
 @app.websocket("/ws/rooms/{room_id}")
 async def room_websocket_endpoint(websocket: WebSocket, room_id: int):
     await handle_websocket(websocket, room_id)
+
 
 @app.post("/logout")
 def logout(session_id: str | None = Cookie(None)):

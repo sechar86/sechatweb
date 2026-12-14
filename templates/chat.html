@@ -19,20 +19,27 @@
     <button type="submit">Створити кімнату</button>
 </form>
 <h2>Мої кімнати</h2>
-
+<a href="/chat">Загальний чат</a>
 <ul>
     {% for room_id, room_name in rooms %}
     <li><a href="/rooms/{{ room_id }}">{{ room_name }}</a></li>
     {% endfor %}
 </ul>
-<h2>Повідомлення</h2>
+<h2>{{ room_name }}</h2>
+{% if is_owner %}
+<form action="/rooms/{{ current_room_id }}/invite" method="post">
+    <input name="invited_nickname" type="text"
+           placeholder="Нікнейм користувача" required>
+    <button type="submit">Запросити</button>
+</form>
+{% endif %}
 <div id="messages">
 
 </div>
 <input id="message" type="text" placeholder="Введіть повідомлення">
 <button id="send">Надіслати</button>
 <script>
-    const ws = new WebSocket("ws://127.0.0.1:8001/ws");
+    const ws = new WebSocket("ws://127.0.0.1:8001{{ ws_path }}");
     const messageInput = document.getElementById("message");
     const sendButton = document.getElementById("send");
     const messages = document.getElementById("messages");

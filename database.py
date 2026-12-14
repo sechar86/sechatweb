@@ -71,15 +71,29 @@ def get_user_rooms(nickname: str):
     finally:
         connection.close()
 
+
 def get_room_for_user(room_id: int, nickname: str):
     connection = sqlite3.connect("sechat.db")
     try:
         row = connection.execute("""
-            SELECT rooms.id, rooms.name
+            SELECT rooms.id, rooms.name, rooms.owner
             FROM rooms
             JOIN room_members ON rooms.id = room_members.room_id
             WHERE rooms.id = ? AND room_members.nickname = ?
         """, (room_id, nickname)).fetchone()
         return row
+    finally:
+        connection.close()
+
+
+def add_room_member(room_id: int, nickname: str):
+    connection = sqlite3.connect("sechat.db")
+    connection.execute("PRAGMA foreign_keys = ON")
+    try:
+        connection.execute("""INSERT INTO room_members (room_id, nickname) VALUES (?, ?)""", (room_id, nickname))
+        connection.commit()
+        return True
+    except sqlite3.IntegrityError:
+        return False
     finally:
         connection.close()
