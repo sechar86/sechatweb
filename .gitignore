@@ -34,3 +34,6 @@ Thumbs.db
 
 # SQLite database
 sechat.db*
+
+# Chat message logs
+logs/

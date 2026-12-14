@@ -211,6 +211,7 @@ def invite_user(
             status_code=303
         )
 
+
 @app.websocket("/ws")
 async def websocket_endpoint(websocket: WebSocket):
     await handle_websocket(websocket)

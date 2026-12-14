@@ -1,6 +1,7 @@
 from fastapi import WebSocket, WebSocketDisconnect
 from sessions import get_valid_session
 from database import get_room_for_user
+from chat_logger import log_message
 active_connections = {}
 
 
@@ -43,7 +44,7 @@ async def handle_websocket(websocket: WebSocket, room_id: int = 0):
             })
             while True:
                 message = await websocket.receive_text()
-
+                log_message(room_id, nickname, message)
                 await broadcast(room_id, {
                     "type": "message",
                     "nickname": nickname,
