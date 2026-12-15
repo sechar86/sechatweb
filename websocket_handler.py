@@ -6,6 +6,9 @@ active_connections = {}
 
 
 async def broadcast(room_id: int, message: dict):
+    """Надсилає повідомлення всім підключеним учасникам кімнати.
+    Видаляє зі списку з'єднання, для яких надсилання завершилося помилкою.
+    """
     connections = active_connections.get(room_id, [])
 
     for user in connections.copy():
@@ -17,8 +20,10 @@ async def broadcast(room_id: int, message: dict):
 
 
 async def handle_websocket(websocket: WebSocket, room_id: int = 0):
-    """Перевіряє чи дійсна сесія.
-        """
+    """Керує WebSocket-з'єднанням користувача.
+Перевіряє сесію та доступ до кімнати під час підключення,
+обробляє повідомлення, логування та сповіщення про вхід і вихід.
+"""
     session_id = websocket.cookies.get("session_id")
     session = get_valid_session(session_id)
     if session is None:

@@ -46,6 +46,9 @@ def create_user(nickname, hashed_password):
 
 
 def create_room(name: str, owner: str):
+    """Створює кімнату в базі даних і додає її власника
+    до списку учасників. Повертає ідентифікатор кімнати.
+    """
     connection = sqlite3.connect("sechat.db")
     connection.execute("PRAGMA foreign_keys = ON")
     try:
@@ -61,6 +64,7 @@ def create_room(name: str, owner: str):
 def get_user_rooms(nickname: str):
     connection = sqlite3.connect("sechat.db")
     try:
+        """Повертає список кімнат, учасником яких є користувач."""
         rows = connection.execute("""
             SELECT rooms.id, rooms.name
             FROM rooms
@@ -73,6 +77,9 @@ def get_user_rooms(nickname: str):
 
 
 def get_room_for_user(room_id: int, nickname: str):
+    """Повертає інформацію про кімнату, якщо користувач є її учасником.
+    Якщо доступ відсутній, повертає None.
+    """
     connection = sqlite3.connect("sechat.db")
     try:
         row = connection.execute("""
@@ -87,6 +94,10 @@ def get_room_for_user(room_id: int, nickname: str):
 
 
 def add_room_member(room_id: int, nickname: str):
+    """Додає користувача до списку учасників кімнати.
+    Повертає True при успішному додаванні або False
+    при порушенні обмежень цілісності бази даних.
+    """
     connection = sqlite3.connect("sechat.db")
     connection.execute("PRAGMA foreign_keys = ON")
     try:

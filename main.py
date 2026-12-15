@@ -115,6 +115,9 @@ def create_room_endpoint(
         name: str = Form(...),
         session_id: str | None = Cookie(None)
 ):
+    """Створює приватну кімнату для автентифікованого користувача.
+    Перевіряє сесію та назву кімнати перед її створенням.
+    """
     session = get_valid_session(session_id)
 
     if session is None:
@@ -142,6 +145,9 @@ def room_page(
         request: Request,
         room_id: int,
         session_id: str | None = Cookie(None)):
+    """Відображає сторінку приватної кімнати.
+    Перевіряє дійсність сесії та наявність доступу до кімнати.
+    """
     session = get_valid_session(session_id)
 
     if session is None:
@@ -180,6 +186,9 @@ def invite_user(
         invited_nickname: str = Form(...),
         session_id: str | None = Cookie(None)
 ):
+    """Додає запрошеного користувача до приватної кімнати.
+    Перевіряє права власника кімнати та існування користувача.
+    """
     session = get_valid_session(session_id)
     if session is None:
         raise HTTPException(
@@ -214,11 +223,13 @@ def invite_user(
 
 @app.websocket("/ws")
 async def websocket_endpoint(websocket: WebSocket):
+    """Обробляє WebSocket-підключення до загального чату."""
     await handle_websocket(websocket)
 
 
 @app.websocket("/ws/rooms/{room_id}")
 async def room_websocket_endpoint(websocket: WebSocket, room_id: int):
+    """Обробляє WebSocket-підключення до приватної кімнати."""
     await handle_websocket(websocket, room_id)
 
 

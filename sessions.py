@@ -8,6 +8,9 @@ sessions = {}
 
 
 def generate_unique_color() -> str:
+    """Генерує випадковий HEX-колір, який не використовується
+    іншими сесіями на момент генерації.
+    """
     used_color = []
     for session in sessions.copy().values():
         used_color.append(session["color"])
